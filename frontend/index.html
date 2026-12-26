@@ -1,0 +1,509 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ArthaPulse — Live India &amp; Global Stock Analysis + Paper-Trading Bot</title>
+  <meta name="description" content="Full-stack real-time stock market analysis, live news sentiment, official IST/ET exchange hours, per-stock Profit &amp; Loss tracker, and automated virtual-money paper-trading bot." />
+  <link rel="stylesheet" href="/css/theme.css?v=2" />
+  <link rel="stylesheet" href="/css/app.css?v=2" />
+</head>
+<body>
+  <div class="shell">
+
+    <!-- Header -->
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-icon" aria-hidden="true">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="3 17 9 11 13 15 21 7"></polyline>
+            <polyline points="15 7 21 7 21 13"></polyline>
+          </svg>
+        </div>
+        <div>
+          <div class="brand-title-row">
+            <h1>ArthaPulse</h1>
+            <span id="feedBadge" class="pill pill-pre"><span class="live-dot pulse" style="background:currentColor;"></span> Connecting live…</span>
+          </div>
+          <p class="brand-sub">Real Live Stocks · Real OHLC Charts · Live News · Fake Money Auto-Bot</p>
+        </div>
+      </div>
+
+      <div class="header-actions">
+        <div class="seg-group" role="group" aria-label="Theme mode">
+          <button id="themeDarkBtn" class="seg-btn active" type="button" title="Dark Mode">Dark</button>
+          <button id="themeLightBtn" class="seg-btn" type="button" title="Bright Mode">Bright</button>
+        </div>
+
+        <div class="seg-group" role="group" aria-label="Display currency">
+          <button id="currINRBtn" class="seg-btn active" type="button">₹ INR</button>
+          <button id="currUSDBtn" class="seg-btn" type="button">$ USD</button>
+        </div>
+
+        <button id="refreshAllBtn" class="btn" type="button" title="Refresh live stock prices and news now">Refresh Live</button>
+        <button id="stepBotBtn" class="btn" type="button" title="Run one Auto-Bot scan cycle">Run Scan</button>
+        <button id="toggleBotBtn" class="btn btn-primary" type="button">
+          <span id="botDot" class="live-dot" style="background:currentColor;"></span>
+          <span id="botBtnText">Start Auto-Bot</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Real Exchange Hours Bar -->
+    <section class="hours-bar" aria-label="Live exchange open and close times">
+      <div class="hours-group">
+        <div class="ex-item">
+          <strong>India NSE/BSE</strong>
+          <span id="nsePill" class="pill pill-closed">—</span>
+          <span id="nseCountdown" class="mono muted">—</span>
+        </div>
+        <div class="ex-item">
+          <strong>US NYSE/NASDAQ</strong>
+          <span id="usPill" class="pill pill-closed">—</span>
+          <span id="usCountdown" class="mono muted">—</span>
+          <span id="usIstHint" class="muted text-xs"></span>
+        </div>
+      </div>
+      <div class="ex-item">
+        <span id="liveClocks" class="mono muted">IST — · ET —</span>
+        <label style="display:inline-flex;align-items:center;gap:6px;cursor:pointer;font-weight:600;">
+          <input id="respectHoursChk" type="checkbox" checked style="accent-color:var(--primary);" />
+          Real Hours Only
+        </label>
+      </div>
+    </section>
+
+    <!-- Live Indices Strip -->
+    <div id="indicesStrip" class="ticker-strip no-scrollbar" aria-label="Live global and Indian indices"></div>
+
+    <!-- KPI Grid -->
+    <section class="kpi-grid" aria-label="Portfolio summary metrics">
+      <div class="card kpi-card">
+        <div class="kpi-top"><span>Portfolio Value</span><span id="kpiFx" class="mono">FX ₹—</span></div>
+        <div id="kpiEquity" class="kpi-val tnum">—</div>
+        <div id="kpiReturn" class="text-xs tnum">—</div>
+      </div>
+      <div class="card kpi-card">
+        <div class="kpi-top"><span>Total Profit / Loss</span><span id="kpiWinRate" class="tnum">Win —</span></div>
+        <div id="kpiTotalPnl" class="kpi-val tnum">—</div>
+        <div id="kpiPnlSplit" class="text-xs muted tnum">—</div>
+      </div>
+      <div class="card kpi-card">
+        <div class="kpi-top"><span>Virtual Cash Free</span><span id="kpiPosCount" class="tnum">0 pos</span></div>
+        <div id="kpiCash" class="kpi-val tnum">—</div>
+        <div class="progress"><div id="kpiAllocFill" class="progress-fill" style="width:0%;background:var(--primary);"></div></div>
+      </div>
+      <div class="card kpi-card">
+        <div class="kpi-top"><span>Live Signal Radar</span><span id="kpiPresetName">—</span></div>
+        <div id="kpiSignals" class="kpi-val tnum">—</div>
+        <div id="kpiMeta" class="text-xs muted tnum">0 trades · 0 queued</div>
+      </div>
+    </section>
+
+    <!-- Tabs -->
+    <nav class="tabs-nav no-scrollbar" aria-label="Sections">
+      <div class="tabs-list" role="tablist">
+        <button class="tab-btn active" role="tab" data-tab="overview">Overview &amp; Screener</button>
+        <button class="tab-btn" role="tab" data-tab="chart">Chart &amp; Predictor</button>
+        <button class="tab-btn" role="tab" data-tab="news">Live News</button>
+        <button class="tab-btn" role="tab" data-tab="bot">P&amp;L &amp; Auto-Bot</button>
+        <button class="tab-btn" role="tab" data-tab="host">Status &amp; Free Host</button>
+      </div>
+      <button id="openAddModalBtn" class="btn btn-sm" type="button">+ Add Any Stock</button>
+    </nav>
+
+    <!-- TAB 1: OVERVIEW -->
+    <main id="panel-overview" class="view-panel active">
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-title-row">
+            <h2 class="card-title">Top Buy Opportunities</h2>
+            <span class="text-xs muted">Real Candles + Live News</span>
+          </div>
+          <div id="topBuysList" class="spot-list"></div>
+        </div>
+        <div class="card">
+          <div class="card-title-row">
+            <h2 class="card-title">Caution / Sell Alerts</h2>
+            <span class="text-xs muted">Weak Trend or Bearish News</span>
+          </div>
+          <div id="topSellsList" class="spot-list"></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="toolbar">
+          <div id="filterBar" class="filter-bar no-scrollbar">
+            <button class="filter-btn active" data-filter="ALL">All</button>
+            <button class="filter-btn" data-filter="IN">India (NSE)</button>
+            <button class="filter-btn" data-filter="GLOBAL">Global</button>
+            <button class="filter-btn" data-filter="OPEN">Open Now</button>
+            <button class="filter-btn" data-filter="BUY">Buy</button>
+            <button class="filter-btn" data-filter="SELL">Sell</button>
+            <button class="filter-btn" data-filter="HELD">My Stocks</button>
+          </div>
+          <div class="search-tools">
+            <input id="searchInput" class="input" type="text" placeholder="Search symbol or company…" style="width:190px;" />
+            <select id="sectorSelect" class="select" aria-label="Sector filter">
+              <option value="ALL">All Sectors</option>
+            </select>
+            <select id="sortSelect" class="select" aria-label="Sort stocks">
+              <option value="score_desc">Best Score</option>
+              <option value="pnl_desc">Top My Profit</option>
+              <option value="pnl_asc">Top My Loss</option>
+              <option value="chg_desc">Top Gainers</option>
+              <option value="chg_asc">Top Losers</option>
+              <option value="news_desc">Bullish News</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Stock &amp; Exchange</th>
+                <th class="right">Live Price</th>
+                <th class="right">1D %</th>
+                <th class="right">3M %</th>
+                <th class="right">My Profit / Loss</th>
+                <th class="center">RSI / Trend</th>
+                <th class="center">News</th>
+                <th class="center">AI Signal</th>
+                <th class="right">Target / Stop</th>
+                <th class="right">Action</th>
+              </tr>
+            </thead>
+            <tbody id="screenerBody"></tbody>
+          </table>
+        </div>
+        <div class="footer" style="border-top:none;padding-top:10px;">
+          <span id="screenerCount">0 stocks</span>
+          <span>Click any row for full 3-month real OHLC candlestick chart &amp; trade panel.</span>
+        </div>
+      </div>
+    </main>
+
+    <!-- TAB 2: CHART & PREDICTOR -->
+    <section id="panel-chart" class="view-panel">
+      <div class="card">
+        <div class="card-title-row">
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+            <select id="chartSymbolSelect" class="select" style="font-weight:700;min-width:210px;"></select>
+            <span id="chartMktPill" class="pill pill-closed">—</span>
+            <span id="chartSigPill" class="pill pill-hold">—</span>
+            <span id="chartPriceText" class="mono" style="font-size:15px;font-weight:700;">—</span>
+            <span id="chartChgText" class="text-xs tnum">—</span>
+          </div>
+          <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;" class="text-xs muted">
+            <label style="display:inline-flex;gap:4px;align-items:center;cursor:pointer;"><input id="chkSMA" type="checkbox" checked style="accent-color:var(--primary);" /> SMA 20/50</label>
+            <label style="display:inline-flex;gap:4px;align-items:center;cursor:pointer;"><input id="chkBB" type="checkbox" checked style="accent-color:var(--primary);" /> Vol Bands</label>
+            <label style="display:inline-flex;gap:4px;align-items:center;cursor:pointer;"><input id="chkLevels" type="checkbox" checked style="accent-color:var(--primary);" /> Target/Stop</label>
+          </div>
+        </div>
+        <div class="chart-box">
+          <canvas id="priceCanvas" style="height:310px;"></canvas>
+          <div id="chartTooltip" class="chart-tooltip tnum"></div>
+        </div>
+        <div style="margin-top:10px;padding-top:8px;border-top:1px solid var(--border-subtle);">
+          <div class="card-title-row" style="margin-bottom:4px;">
+            <span class="text-xs muted">RSI (14) Momentum · Real Daily OHLC Bars</span>
+            <span id="oscReadout" class="text-xs mono muted">—</span>
+          </div>
+          <canvas id="oscCanvas" style="height:108px;"></canvas>
+        </div>
+      </div>
+
+      <div class="grid-main-side">
+        <div class="card" style="display:flex;flex-direction:column;gap:12px;">
+          <div class="card-title-row" style="margin-bottom:0;">
+            <h2 class="card-title">Prediction Engine — When to Buy / Sell</h2>
+            <span id="predMeta" class="text-xs mono muted">—</span>
+          </div>
+          <div id="predVerdict" class="inset"></div>
+          <div class="grid-3">
+            <div class="inset" style="display:flex;flex-direction:column;gap:6px;">
+              <div style="display:flex;justify-content:space-between;" class="text-xs"><span class="muted">Technical</span><strong id="scTech">—</strong></div>
+              <div class="progress"><div id="barTech" class="progress-fill"></div></div>
+              <span id="dtTech" class="text-xs muted">—</span>
+            </div>
+            <div class="inset" style="display:flex;flex-direction:column;gap:6px;">
+              <div style="display:flex;justify-content:space-between;" class="text-xs"><span class="muted">Live News</span><strong id="scNews">—</strong></div>
+              <div class="progress"><div id="barNews" class="progress-fill"></div></div>
+              <span id="dtNews" class="text-xs muted">—</span>
+            </div>
+            <div class="inset" style="display:flex;flex-direction:column;gap:6px;">
+              <div style="display:flex;justify-content:space-between;" class="text-xs"><span class="muted">Macro / Sector</span><strong id="scMacro">—</strong></div>
+              <div class="progress"><div id="barMacro" class="progress-fill"></div></div>
+              <span id="dtMacro" class="text-xs muted">—</span>
+            </div>
+          </div>
+          <div>
+            <div class="text-xs muted" style="font-weight:600;margin-bottom:6px;">Live News Affecting This Stock</div>
+            <div id="chartNewsList" style="display:flex;flex-direction:column;gap:6px;"></div>
+          </div>
+        </div>
+
+        <div class="card" style="display:flex;flex-direction:column;gap:11px;">
+          <h2 class="card-title">Stock P&amp;L &amp; Paper Order</h2>
+          <div id="stockPnlCard" class="inset text-xs tnum" style="display:flex;flex-direction:column;gap:5px;"></div>
+          <label class="text-xs muted" style="display:flex;flex-direction:column;gap:5px;">
+            Quantity (shares)
+            <input id="tradeQty" class="input tnum" type="number" min="1" value="5" />
+          </label>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;">
+            <button class="btn btn-sm q-btn" data-qty="1" type="button">1</button>
+            <button class="btn btn-sm q-btn" data-qty="5" type="button">5</button>
+            <button class="btn btn-sm q-btn" data-qty="10" type="button">10</button>
+            <button class="btn btn-sm q-btn" data-qty="25" type="button">25</button>
+            <button class="btn btn-sm" id="qtyMaxBtn" type="button">Max</button>
+          </div>
+          <div style="display:flex;justify-content:space-between;" class="text-xs tnum"><span class="muted">Est. Order Value</span><strong id="tradeEst">—</strong></div>
+          <div style="display:flex;justify-content:space-between;" class="text-xs tnum"><span class="muted">Cash Available</span><span id="tradeCash">—</span></div>
+          <div class="grid-2" style="gap:8px;">
+            <button id="buyBtn" class="btn btn-buy" type="button">Buy Paper</button>
+            <button id="sellBtn" class="btn btn-sell" type="button">Sell Paper</button>
+          </div>
+          <label class="text-xs muted" style="display:flex;align-items:center;gap:6px;cursor:pointer;">
+            <input id="practiceBypassChk" type="checkbox" style="accent-color:var(--primary);" />
+            Practice fill even if market closed
+          </label>
+          <div id="stockMetaInfo" class="text-xs muted mono" style="padding-top:8px;border-top:1px solid var(--border-subtle);display:grid;grid-template-columns:1fr 1fr;gap:5px;"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 3: LIVE NEWS -->
+    <section id="panel-news" class="view-panel">
+      <div class="grid-side-main">
+        <div class="card" style="display:flex;flex-direction:column;gap:10px;">
+          <h2 class="card-title">Inject Custom News Event</h2>
+          <p class="text-xs muted">Test how breaking news shifts a stock's sentiment score and live Buy/Sell prediction on the backend.</p>
+          <label class="text-xs muted" style="display:flex;flex-direction:column;gap:4px;">
+            Target Stock / Index
+            <select id="newsSymbolSelect" class="select"></select>
+          </label>
+          <label class="text-xs muted" style="display:flex;flex-direction:column;gap:4px;">
+            Headline
+            <textarea id="newsInput" class="textarea" rows="3" placeholder="e.g., Reliance beats profit estimate with record retail growth…"></textarea>
+          </label>
+          <button id="injectNewsBtn" class="btn btn-primary" type="button">Score &amp; Apply Live</button>
+          <div style="display:flex;flex-wrap:wrap;gap:6px;padding-top:8px;border-top:1px solid var(--border-subtle);">
+            <button class="btn btn-sm sample-btn" data-t="India GDP beats estimate, FII buying triggers massive rally" data-s="NIFTY" type="button">Bullish India</button>
+            <button class="btn btn-sm sample-btn" data-t="Crude oil surges past $100 amid supply cut and rate hike fear" data-s="ALL" type="button">Oil Shock</button>
+            <button class="btn btn-sm sample-btn" data-t="Nvidia wins record AI deal and raises guidance" data-s="NVDA" type="button">NVDA Bull</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-title-row">
+            <div>
+              <h2 class="card-title">Real Live News Feed (India + Global RSS)</h2>
+              <span id="newsMoodText" class="text-xs muted">—</span>
+            </div>
+            <div style="display:flex;gap:6px;flex-wrap:wrap;">
+              <button class="filter-btn nfilter active" data-nf="ALL">All</button>
+              <button class="filter-btn nfilter" data-nf="IN">India</button>
+              <button class="filter-btn nfilter" data-nf="GLOBAL">Global</button>
+              <button class="filter-btn nfilter" data-nf="BULL">Bullish</button>
+              <button class="filter-btn nfilter" data-nf="BEAR">Bearish</button>
+              <button id="refreshNewsBtn" class="btn btn-sm" type="button">↻</button>
+            </div>
+          </div>
+          <div id="newsFeedList"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 4: P&L & AUTO-BOT -->
+    <section id="panel-bot" class="view-panel">
+      <div class="grid-3">
+        <div class="card kpi-card"><span class="text-xs muted">Best Performing Stock</span><div id="bestCard" style="font-size:15px;font-weight:700;">—</div></div>
+        <div class="card kpi-card"><span class="text-xs muted">Worst Performing Stock</span><div id="worstCard" style="font-size:15px;font-weight:700;">—</div></div>
+        <div class="card kpi-card"><span class="text-xs muted">Realized / Unrealized / Net</span><div id="splitCard" style="font-size:15px;font-weight:700;">—</div></div>
+      </div>
+
+      <div class="grid-side-main">
+        <div class="card" style="display:flex;flex-direction:column;gap:11px;">
+          <div class="card-title-row" style="margin-bottom:0;">
+            <h2 class="card-title">Backend Auto-Bot Strategy</h2>
+            <span id="botStatePill" class="pill pill-closed">Paused</span>
+          </div>
+          <div class="grid-3" style="gap:6px;">
+            <button class="btn btn-sm preset-btn" data-p="conservative" type="button">Safe</button>
+            <button class="btn btn-sm preset-btn" data-p="balanced" type="button">Balanced</button>
+            <button class="btn btn-sm preset-btn" data-p="aggressive" type="button">Aggressive</button>
+          </div>
+          <div style="display:flex;flex-direction:column;gap:9px;" class="text-xs">
+            <label><div style="display:flex;justify-content:space-between;"><span class="muted">Buy Score Threshold</span><strong id="lBuy" class="mono">62</strong></div><input id="cBuy" class="range" type="range" min="50" max="82" /></label>
+            <label><div style="display:flex;justify-content:space-between;"><span class="muted">Sell Score Threshold</span><strong id="lSell" class="mono">40</strong></div><input id="cSell" class="range" type="range" min="18" max="52" /></label>
+            <label><div style="display:flex;justify-content:space-between;"><span class="muted">Live News Weight</span><strong id="lNews" class="mono">35%</strong></div><input id="cNews" class="range" type="range" min="10" max="60" step="5" /></label>
+            <label><div style="display:flex;justify-content:space-between;"><span class="muted">Max Allocation / Stock</span><strong id="lMax" class="mono">15%</strong></div><input id="cMax" class="range" type="range" min="5" max="30" /></label>
+            <div class="grid-2" style="gap:8px;">
+              <label><div style="display:flex;justify-content:space-between;"><span class="muted">Stop-Loss</span><strong id="lSL" class="mono">6%</strong></div><input id="cSL" class="range" type="range" min="2" max="15" /></label>
+              <label><div style="display:flex;justify-content:space-between;"><span class="muted">Take-Profit</span><strong id="lTP" class="mono">12%</strong></div><input id="cTP" class="range" type="range" min="5" max="30" /></label>
+            </div>
+            <label class="muted">Market Scope
+              <select id="cScope" class="select" style="width:100%;margin-top:4px;">
+                <option value="ALL">India + Global</option>
+                <option value="IN">India Only (NSE)</option>
+                <option value="GLOBAL">Global Only (US/EU/TW)</option>
+              </select>
+            </label>
+          </div>
+          <button id="practiceCycleBtn" class="btn btn-primary" type="button">Execute Bot Once (Use Live Prices Now)</button>
+          <div style="display:flex;gap:8px;">
+            <select id="resetCashSel" class="select" style="flex:1;">
+              <option value="500000">₹5,00,000</option>
+              <option value="1000000" selected>₹10,00,000</option>
+              <option value="2500000">₹25,00,000</option>
+              <option value="10000000">₹1,00,00,000</option>
+            </select>
+            <button id="resetBtn" class="btn btn-sell" type="button">Reset</button>
+          </div>
+        </div>
+
+        <div style="display:flex;flex-direction:column;gap:14px;">
+          <div class="card">
+            <div class="card-title-row">
+              <h2 class="card-title">Portfolio Equity Curve</h2>
+              <span id="eqStats" class="text-xs mono muted">Max DD: 0.0%</span>
+            </div>
+            <canvas id="equityCanvas" style="height:185px;"></canvas>
+          </div>
+          <div class="card">
+            <div class="card-title-row">
+              <h2 class="card-title">Profit &amp; Loss by Stock (Bar Chart)</h2>
+              <span class="text-xs muted">Realized + Unrealized Net</span>
+            </div>
+            <canvas id="pnlBarCanvas" style="height:175px;"></canvas>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title-row">
+          <h2 class="card-title">Complete P&amp;L Statement by Stock</h2>
+          <div style="display:flex;gap:8px;">
+            <button id="exportPnlBtn" class="btn btn-sm" type="button">Export P&amp;L CSV</button>
+            <button id="liquidateBtn" class="btn btn-sm btn-sell" type="button">Close All</button>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Stock</th>
+                <th class="center">Status</th>
+                <th class="right">Qty</th>
+                <th class="right">Avg Buy</th>
+                <th class="right">Live Price</th>
+                <th class="right">Realized P&amp;L</th>
+                <th class="right">Unrealized P&amp;L</th>
+                <th class="right">Net P&amp;L</th>
+                <th class="right">ROI %</th>
+                <th class="right">Action</th>
+              </tr>
+            </thead>
+            <tbody id="pnlBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-title-row">
+            <h2 class="card-title">Pending Orders (Market Closed Queue)</h2>
+            <button id="clearQueueBtn" class="btn btn-sm" type="button">Clear</button>
+          </div>
+          <div id="queueList" class="log-list"></div>
+        </div>
+        <div class="card">
+          <div class="card-title-row">
+            <h2 class="card-title">Bot Decision Feed (Server)</h2>
+            <span class="text-xs muted">Latest 40</span>
+          </div>
+          <div id="botLogList" class="log-list"></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title-row">
+          <h2 class="card-title">Trade Execution History</h2>
+          <button id="exportTradesBtn" class="btn btn-sm" type="button">Export Trades CSV</button>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th>Time</th><th>Side</th><th>Stock</th><th class="right">Qty</th><th class="right">Price</th><th>Reason</th><th class="right">Realized P&amp;L</th></tr>
+            </thead>
+            <tbody id="tradesBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 5: STATUS & FREE HOST -->
+    <section id="panel-host" class="view-panel">
+      <div class="grid-2">
+        <div class="card" style="display:flex;flex-direction:column;gap:10px;">
+          <h2 class="card-title">Live Backend Data Health</h2>
+          <div id="healthBox" class="inset text-xs mono" style="display:grid;grid-template-columns:1fr 1fr;gap:8px;"></div>
+          <p class="text-xs muted" style="line-height:1.55;">
+            This backend fetches <strong>real live quotes &amp; 3-month daily OHLC history</strong> for NSE/BSE &amp; global stocks, live <strong>ECB USD/INR FX</strong> (<code>api.frankfurter.dev</code>), and live <strong>Google News RSS</strong> headlines (India + Global) with zero API key needed. Add optional <code>FINNHUB_KEY</code> in <code>.env</code> for extra US quote/news speed.
+          </p>
+        </div>
+        <div class="card" style="display:flex;flex-direction:column;gap:10px;">
+          <h2 class="card-title">Host This Full-Stack Project for Free (₹0)</h2>
+          <div class="inset text-xs muted" style="line-height:1.55;">
+            <strong style="color:var(--fg);">1. Render Free (Recommended for Node + SSE + Bot)</strong>
+            <ol style="padding-left:18px;margin-top:4px;">
+              <li>Push <code>arthapulse-live/</code> to a free GitHub repository.</li>
+              <li>Create a <strong>Free Web Service</strong> on <code>render.com</code>.</li>
+              <li>Build Command: blank · Start Command: <code>node server.js</code>.</li>
+              <li>Optional env vars: <code>FINNHUB_KEY</code>, <code>TWELVE_DATA_KEY</code>.</li>
+            </ol>
+          </div>
+          <div class="inset text-xs muted" style="line-height:1.55;">
+            <strong style="color:var(--fg);">2. Official 2027 Exchange Holidays Built-In</strong>
+            <p style="margin-top:4px;"><strong>NSE/BSE:</strong> Jan 26, Mar 10, Mar 22, Mar 26, Apr 14, Apr 15, Apr 19, May 17, Jun 16, Oct 29.</p>
+            <p><strong>NYSE/NASDAQ:</strong> Jan 1, Jan 18, Feb 15, Mar 26, May 31, Jun 18, Jul 5, Sep 6, Nov 25 (Nov 26 1 PM ET early), Dec 24.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <footer class="footer">
+      <span><strong>Disclaimer:</strong> Uses 100% virtual/fake paper money. Real market prices, OHLC history, FX, and news are fetched live for educational analysis — NOT financial advice.</span>
+      <span id="lastSyncText" class="mono">—</span>
+    </footer>
+  </div>
+
+  <!-- Add ANY Real Stock Modal -->
+  <div id="addModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="addTitle">
+    <div class="modal-card">
+      <div class="card-title-row">
+        <h3 id="addTitle" class="card-title">Add Any Real Indian or Global Stock</h3>
+        <button id="closeAddBtn" class="btn btn-sm" type="button" aria-label="Close">✕</button>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:10px;" class="text-xs">
+        <label>Ticker Symbol (append <code>.NS</code> for NSE, <code>.BO</code> for BSE)
+          <input id="addSymInput" class="input" type="text" placeholder="e.g. TATAMOTORS.NS, ADANIENT.NS, JPM, NFLX" style="width:100%;margin-top:4px;text-transform:uppercase;" />
+        </label>
+        <label>Sector (optional)
+          <input id="addSecInput" class="input" type="text" placeholder="e.g. Auto / Banking / Tech" style="width:100%;margin-top:4px;" />
+        </label>
+        <p class="muted">The backend will fetch the stock's <strong>real live price &amp; 3-month daily OHLC chart</strong> immediately.</p>
+        <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:4px;">
+          <button id="cancelAddBtn" class="btn" type="button">Cancel</button>
+          <button id="confirmAddBtn" class="btn btn-primary" type="button">Fetch &amp; Add Stock</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast"></div>
+
+  <script type="module" src="/js/app.js?v=2"></script>
+</body>
+</html>

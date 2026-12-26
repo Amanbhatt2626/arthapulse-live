@@ -1,0 +1,12 @@
+{
+  "name": "arthapulse-live",
+  "version": "1.0.0",
+  "description": "India (NSE/BSE) & Global stock market analysis, real market hours, news sentiment, per-stock P&L, and automated paper-trading bot.",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}
